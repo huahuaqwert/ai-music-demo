@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🎵 音乐魔法机器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #FFF9F0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #2C3E50; min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+.app { max-width: 420px; margin: 0 auto; padding: 0 0 40px; }
+
+header { text-align: center; padding: 16px 16px 0; }
+header h1 { font-size: 1.5rem; color: #FF6B6B; }
+
+/* Tabs */
+.tabs { display: flex; position: sticky; top: 0; z-index: 50; background: #FFF9F0; border-bottom: 2px solid #f0e8df; padding: 10px 12px 0; }
+.tab-btn { flex: 1; padding: 10px 4px; border: none; background: none; font-size: 0.82rem; cursor: pointer; color: #999; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all .2s; font-weight: 500; }
+.tab-btn.active { color: #FF6B6B; border-bottom-color: #FF6B6B; font-weight: bold; }
+
+.panel { display: none; padding: 16px; }
+.panel.active { display: block; }
+
+/* Common */
+.card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.section-title { font-size: 0.95rem; font-weight: bold; color: #2C3E50; margin: 16px 0 4px; }
+.section-desc { font-size: 0.78rem; color: #999; margin-bottom: 10px; }
+.sub-title { font-size: 0.85rem; font-weight: bold; color: #555; margin: 14px 0 8px; }
+
+/* Piano */
+.piano-wrap { position: relative; height: 130px; margin: 6px 0; user-select: none; touch-action: none; }
+.white-keys { display: flex; height: 100%; gap: 2px; }
+.white-key { flex: 1; background: #fff; border: 1px solid #ddd; border-radius: 0 0 8px 8px; cursor: pointer; transition: background .1s; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 0.65rem; color: #bbb; }
+.white-key:active, .white-key.pressed { background: #FFE66D; }
+.black-keys { position: absolute; top: 0; left: 0; right: 0; height: 55%; display: flex; pointer-events: none; }
+.black-key-slot { flex: 1; position: relative; }
+.black-key { position: absolute; width: 65%; height: 100%; background: #333; border-radius: 0 0 5px 5px; left: 67%; cursor: pointer; pointer-events: auto; transition: background .1s; }
+.black-key:active, .black-key.pressed { background: #FF6B6B; }
+.piano-status { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 0.8rem; color: #888; }
+.piano-status .count { color: #FF6B6B; font-weight: bold; }
+.btn-sm { border: none; background: #f0f0f0; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; color: #666; cursor: pointer; }
+.btn-sm:active { background: #e0e0e0; }
+
+/* Scene */
+.scene-container { position: relative; width: 100%; height: 180px; border-radius: 14px; overflow: hidden; }
+.scene-elem { position: absolute; font-size: 1.6rem; cursor: pointer; user-select: none; transition: transform .15s; line-height: 1; }
+.scene-elem:active { transform: scale(1.3); }
+.scene-elem.selected::after { content: '✓'; position: absolute; top: -5px; right: -5px; background: #FFE66D; border-radius: 50%; width: 15px; height: 15px; font-size: 9px; display: flex; align-items: center; justify-content: center; color: #333; font-weight: bold; }
+.scene-elem .elem-label { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #fff; background: rgba(0,0,0,.5); border-radius: 3px; padding: 1px 4px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.scene-elem:active .elem-label { opacity: 1; }
+.scene-thumbs { display: flex; gap: 6px; margin-top: 8px; }
+.scene-thumb { flex: 1; height: 42px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; }
+.scene-thumb.active { border-color: #FF6B6B; }
+.scene-status { font-size: 0.8rem; color: #888; margin-top: 6px; }
+
+/* Chips */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip { padding: 6px 12px; border-radius: 50px; border: 1.5px solid #eee; background: #fff; cursor: pointer; font-size: 0.78rem; transition: all .15s; }
+.chip:active { transform: scale(.95); }
+.chip.active { background: #FF6B6B; color: #fff; border-color: #FF6B6B; }
+.chip.active-alt { background: #4ECDC4; color: #fff; border-color: #4ECDC4; }
+
+/* Upload / Record */
+.upload-btn { display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; background: #f8f8f8; border-radius: 50px; border: 1px dashed #ccc; cursor: pointer; font-size: 0.8rem; color: #666; }
+.upload-btn:active { background: #f0f0f0; }
+.upload-preview { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; margin-top: 8px; display: none; }
+.record-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn-rec { display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border: none; border-radius: 50px; font-size: 0.8rem; cursor: pointer; background: #FF6B6B; color: #fff; }
+.btn-rec.recording { animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,107,107,.4)} 50%{box-shadow:0 0 0 8px rgba(255,107,107,0)} }
+.rec-time { font-size: 0.8rem; color: #FF6B6B; font-weight: bold; display: none; }
+.audio-file-name { font-size: 0.75rem; color: #888; margin-top: 6px; display: none; }
+
+/* Text */
+.text-guide { font-size: 0.8rem; color: #FF6B6B; margin-bottom: 6px; font-style: italic; }
+.text-area { width: 100%; border: 1px solid #eee; border-radius: 12px; padding: 10px; font-size: 0.85rem; resize: none; height: 65px; font-family: inherit; color: #333; }
+.text-area:focus { outline: none; border-color: #4ECDC4; }
+.text-count { text-align: right; font-size: 0.7rem; color: #aaa; margin-top: 3px; }
+
+/* Slider row */
+.slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.78rem; color: #555; }
+.slider-row label { width: 55px; flex-shrink: 0; }
+.slider-row input[type=range] { flex: 1; accent-color: #4ECDC4; }
+.slider-row span { width: 45px; text-align: right; color: #4ECDC4; font-size: 0.75rem; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>🎵 音乐魔法机器</h1></header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab(0)">⭐ 基础版</button>
+    <button class="tab-btn" onclick="switchTab(1)">🚀 进阶版</button>
+    <button class="tab-btn" onclick="switchTab(2)">👑 专业版</button>
+  </div>
+
+  <!-- Tab 1: 基础版 -->
+  <div class="panel active" id="panel-0">
+    <div class="section-title">🎹 弹奏旋律</div>
+    <div class="section-desc">随意按下琴键，弹出你心中的旋律</div>
+    <div class="card">
+      <div class="piano-wrap" id="piano-wrap"></div>
+      <canvas id="melody-curve" height="50" style="width:100%;border-radius:8px;background:#fafafa;margin-top:8px;display:none"></canvas>
+      <div class="piano-status">
+        <span>已弹奏 <span class="count" id="note-count">0</span> 个音符</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn-sm" onclick="playbackMelody()">▶ 试听</button>
+          <button class="btn-sm" onclick="clearNotes()">清除</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">🖼️ 选择场景元素</div>
+    <div class="section-desc">点击图中你喜欢的东西，它们会变成歌词</div>
+    <div class="card">
+      <div class="scene-container" id="scene-container"></div>
+      <div class="scene-thumbs" id="scene-thumbs"></div>
+      <div class="scene-status">已选 <span class="count" id="elem-count">0</span> 个元素（最多5个）</div>
+    </div>
+
+    <button class="btn-generate" onclick="generateBasic()">🎵 开始创作我的歌</button>
+    <div class="result-area" id="result-0"></div>
+  </div>
+
+  <!-- Tab 2: 进阶版 -->
+  <div class="panel" id="panel-1">
+    <div class="section-title">📷 上传图片或拍照</div>
+    <div class="section-desc">拍下身边的风景，让 AI 从中找到灵感</div>
+    <div class="card">
+      <div class="record-row">
+        <label class="upload-btn">🖼️ 相册<input type="file" accept="image/*" style="display:none" onchange="handleAdvImg(this)"></label>
+        <label class="upload-btn">📸 拍照<input type="file" accept="image/*" capture="environment" style="display:none" onchange="handleAdvImg(this)"></label>
+      </div>
+      <img class="upload-preview" id="adv-img-preview">
+    </div>
+
+    <div class="section-title">🎙️ 录音或上传音频</div>
+    <div class="section-desc">唱一段、说一句话，或者录下大自然的声音</div>
+    <div class="card">
+      <div class="record-row">
+        <button class="btn-rec" id="btn-adv-rec" onclick="toggleAdvRecord()">🎙️ 录音</button>
+        <span class="rec-time" id="adv-rec-time">00:00</span>
+        <label class="upload-btn" style="margin-left:auto">📁 上传音频<input type="file" accept="audio/*" style="display:none" onchange="handleAdvAudio(this)"></label>
+      </div>
+      <div class="audio-file-name" id="adv-audio-name"></div>
+    </div>
+
+    <div class="section-title">✏️ 写下你的心里话</div>
+    <div class="section-desc">一句话就够，AI 会帮你变成歌词</div>
+    <div class="card">
+      <div class="text-guide">你最想给妈妈说的一句话是什么？</div>
+      <textarea class="text-area" id="adv-text" maxlength="100" placeholder="比如：妈妈我爱你 / 我想变成一只小鸟飞回家..."></textarea>
+      <div class="text-count"><span id="adv-text-len">0</span>/100</div>
+    </div>
+
+    <button class="btn-generate" onclick="generateAdvanced()">🎵 开始创作我的歌</button>
+    <div class="result-area" id="result-1"></div>
+  </div>
+
+  <!-- Tab 3: 专业版 -->
+  <div class="panel" id="panel-2">
+    <div class="section-title">🎼 专业音乐创作</div>
+    <div class="section-desc">像音乐人一样，精细调控每个参数</div>
+    <div class="card">
+      <div class="sub-title">音乐风格</div>
+      <div class="chips" id="pro-style-chips">
+        <div class="chip active" data-v="流行">流行</div><div class="chip" data-v="民谣">民谣</div><div class="chip" data-v="古风">古风</div><div class="chip" data-v="电子">电子</div><div class="chip" data-v="摇滚">摇滚</div><div class="chip" data-v="爵士">爵士</div><div class="chip" data-v="儿歌">儿歌</div><div class="chip" data-v="R&B">R&B</div>
+      </div>
+      <div class="sub-title">乐器选择（最多3个）</div>
+      <div class="chips" id="pro-inst-chips">
+        <div class="chip" data-v="钢琴">🎹 钢琴</div><div class="chip" data-v="吉他">🎸 吉他</div><div class="chip" data-v="小提琴">🎻 小提琴</div><div class="chip" data-v="笛子">🪈 笛子</div><div class="chip" data-v="鼓">🥁 鼓</div><div class="chip" data-v="贝斯">🎸 贝斯</div><div class="chip" data-v="古筝">古筝</div><div class="chip" data-v="口琴">口琴</div>
+      </div>
+      <div class="sub-title">人声类型</div>
+      <div class="chips" id="pro-voice-chips">
+        <div class="chip active" data-v="童声">👧 童声</div><div class="chip" data-v="女声">👩 女声</div><div class="chip" data-v="男声">👨 男声</div><div class="chip" data-v="纯音乐">🎵 纯音乐</div>
+      </div>
+      <div class="sub-title">情绪氛围</div>
+      <div class="chips" id="pro-mood-chips">
+        <div class="chip active" data-v="欢快明亮">🌟 欢快明亮</div><div class="chip" data-v="温柔抒情">🌸 温柔抒情</div><div class="chip" data-v="激昂热血">🔥 激昂热血</div><div class="chip" data-v="忧伤思念">🌧️ 忧伤思念</div><div class="chip" data-v="神秘梦幻">🌙 神秘梦幻</div>
+      </div>
+      <div class="sub-title">节奏 BPM</div>
+      <div class="slider-row">
+        <label>慢</label>
+        <input type="range" min="60" max="180" value="120" id="pro-bpm" oninput="document.getElementById('bpm-val').textContent=this.value">
+        <span id="bpm-val">120</span>
+        <label>快</label>
+      </div>
+      <div class="sub-title">歌曲时长</div>
+      <div class="chips" id="pro-dur-chips">
+        <div class="chip" data-v="30">30秒</div><div class="chip active" data-v="60">1分钟</div><div class="chip" data-v="120">2分钟</div><div class="chip" data-v="180">3分钟</div>
+      </div>
+      <div class="sub-title">歌词（选填，留空 AI 自动生成）</div>
+      <textarea class="text-area" id="pro-lyrics" maxlength="300" placeholder="写下你的歌词..." style="height:80px"></textarea>
+    </div>
+
+    <button class="btn-generate" onclick="generatePro()">🎵 生成专业音乐</button>
+    <div class="result-area" id="result-2"></div>
+
+    <!-- MV 板块，生成音乐后显示 -->
+    <div id="mv-section" style="display:none">
+      <div class="section-title" style="margin-top:20px">🎬 一键生成 MV</div>
+      <div class="section-desc">为你的歌曲配上画面</div>
+      <div class="card">
+        <div class="sub-title">视频风格</div>
+        <div class="chips" id="mv-style-chips">
+          <div class="chip active" data-v="动画风">🎨 动画风</div><div class="chip" data-v="相册轮播">📷 相册轮播</div><div class="chip" data-v="歌词字幕">📝 歌词字幕</div><div class="chip" data-v="水墨画风">🖌️ 水墨画风</div><div class="chip" data-v="像素风">👾 像素风</div>
+        </div>
+        <div class="sub-title">素材来源</div>
+        <div class="chips" id="mv-source-chips">
+          <div class="chip active-alt" data-v="ai">🤖 AI 生成画面</div><div class="chip" data-v="upload">📷 已上传图片</div><div class="chip" data-v="scene">🖼️ 场景元素配图</div>
+        </div>
+        <div class="sub-title">视频比例</div>
+        <div class="chips" id="mv-ratio-chips">
+          <div class="chip active" data-v="9:16">📱 竖屏</div><div class="chip" data-v="16:9">🖥️ 横屏</div><div class="chip" data-v="1:1">⬜ 方形</div>
+        </div>
+      </div>
+      <button class="btn-generate" style="background:linear-gradient(135deg,#667eea,#764ba2)" onclick="generateMV()">🎬 一键生成 MV</button>
+      <div id="mv-result" style="display:none;margin-top:14px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading -->
+<div id="loading-overlay" style="display:none;position:fixed;inset:0;background:rgba(255,249,240,.94);z-index:100;flex-direction:column;align-items:center;justify-content:center">
+  <div style="font-size:3.5rem;animation:spin 2s linear infinite">⭐</div>
+  <div id="loading-text" style="font-size:1.1rem;color:#FF6B6B;margin-top:12px;font-weight:bold">AI 思考中...</div>
+</div>
+<style>
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.btn-generate { display: block; width: 100%; padding: 14px; border: none; border-radius: 50px; font-size: 1rem; font-weight: bold; cursor: pointer; background: linear-gradient(135deg, #FF6B6B, #ff8e53); color: #fff; box-shadow: 0 4px 15px rgba(255,107,107,.3); margin-top: 16px; transition: all .2s; }
+.btn-generate:active { transform: scale(.97); }
+.result-area { display: none; background: #fff; border-radius: 18px; padding: 16px; margin-top: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.07); }
+.result-area.show { display: block; }
+.result-area h3 { font-size: 1rem; color: #FF6B6B; margin-bottom: 12px; }
+.lyrics-box { background: #FFF9F0; border-radius: 12px; padding: 14px; min-height: 80px; margin-bottom: 14px; line-height: 1.9; font-size: 0.9rem; }
+.lyric-line { opacity: 0; transition: opacity .4s; }
+.lyric-line.visible { opacity: 1; }
+.fake-player { display: flex; align-items: center; gap: 8px; background: #f8f8f8; border-radius: 50px; padding: 8px 12px; margin-bottom: 14px; }
+.play-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: #FF6B6B; color: #fff; font-size: 0.85rem; cursor: pointer; flex-shrink: 0; }
+.progress-track { flex: 1; height: 5px; background: #e0e0e0; border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #FF6B6B, #FFE66D); border-radius: 3px; width: 0%; }
+.time-display { font-size: 0.7rem; color: #888; flex-shrink: 0; }
+.teacher-panel { border-top: 1.5px dashed #eee; padding-top: 14px; }
+.teacher-panel h4 { font-size: 0.85rem; color: #555; margin-bottom: 10px; }
+.btn-regen { display: block; width: 100%; padding: 10px; border: none; border-radius: 50px; background: linear-gradient(135deg, #4ECDC4, #44a08d); color: #fff; font-size: 0.85rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+.mv-preview { background: #1a1a2e; border-radius: 14px; overflow: hidden; position: relative; }
+.mv-preview .mv-cover { width: 100%; display: block; opacity: .7; }
+.mv-play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mv-play-btn { width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.9); border: none; font-size: 1.3rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,.3); }
+.mv-info { padding: 12px; font-size: 0.8rem; color: #888; text-align: center; }
+</style>
+
+<script>
+// === Tab Switch ===
+function switchTab(idx) {
+  document.querySelectorAll('.panel').forEach((p,i) => p.classList.toggle('active', i===idx));
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+}
+
+// === Loading ===
+const loadingTexts = ["AI 思考中...","寻找灵感...","编织旋律...","快好了..."];
+function showLoading(ms, cb) {
+  const ov = document.getElementById('loading-overlay');
+  const txt = document.getElementById('loading-text');
+  ov.style.display = 'flex';
+  let i = 0; txt.textContent = loadingTexts[0];
+  const t = setInterval(() => { i=(i+1)%loadingTexts.length; txt.textContent=loadingTexts[i]; }, 600);
+  setTimeout(() => { clearInterval(t); ov.style.display='none'; cb(); }, ms);
+}
+
+// === Chip Logic ===
+function setupSingleChips(containerId) {
+  const el = document.getElementById(containerId);
+  el.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    el.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+  });
+}
+function setupMultiChips(containerId, max, cls) {
+  const el = document.getElementById(containerId);
+  el.addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    if (chip.classList.contains(cls)) { chip.classList.remove(cls); return; }
+    if (el.querySelectorAll('.'+cls).length >= max) { alert(`最多选${max}个`); return; }
+    chip.classList.add(cls);
+  });
+}
+setupSingleChips('pro-style-chips');
+setupSingleChips('pro-voice-chips');
+setupSingleChips('pro-mood-chips');
+setupSingleChips('pro-dur-chips');
+setupSingleChips('mv-style-chips');
+setupSingleChips('mv-ratio-chips');
+setupMultiChips('pro-inst-chips', 3, 'active-alt');
+setupMultiChips('mv-source-chips', 3, 'active-alt');
+
+// === Piano ===
+const noteFreqs = [
+  {key:'C4',freq:261.63,type:'white',label:'do'},{key:'C#4',freq:277.18,type:'black'},
+  {key:'D4',freq:293.66,type:'white',label:'re'},{key:'D#4',freq:311.13,type:'black'},
+  {key:'E4',freq:329.63,type:'white',label:'mi'},{key:'F4',freq:349.23,type:'white',label:'fa'},
+  {key:'F#4',freq:369.99,type:'black'},{key:'G4',freq:392.00,type:'white',label:'sol'},
+  {key:'G#4',freq:415.30,type:'black'},{key:'A4',freq:440.00,type:'white',label:'la'},
+  {key:'A#4',freq:466.16,type:'black'},{key:'B4',freq:493.88,type:'white',label:'si'},
+];
+let audioCtx=null, recordedNotes=[];
+function getAudioCtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playNote(freq){const c=getAudioCtx(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.5,c.currentTime+.01);g.gain.linearRampToValueAtTime(0,c.currentTime+.25);o.connect(g);g.connect(c.destination);o.start(c.currentTime);o.stop(c.currentTime+.3);}
+
+function buildPiano(){
+  const wrap=document.getElementById('piano-wrap'),whites=noteFreqs.filter(n=>n.type==='white');
+  const wc=document.createElement('div');wc.className='white-keys';
+  whites.forEach(n=>{const k=document.createElement('div');k.className='white-key';k.textContent=n.label||'';k.ontouchstart=k.onmousedown=e=>{e.preventDefault();hitNote(n,k);};wc.appendChild(k);});
+  wrap.appendChild(wc);
+  const bc=document.createElement('div');bc.className='black-keys';
+  const bp=[0,1,null,3,4,5,null];const blacks=noteFreqs.filter(n=>n.type==='black');let bi=0;
+  bp.forEach(pos=>{const s=document.createElement('div');s.className='black-key-slot';if(pos!==null&&bi<blacks.length){const bk=document.createElement('div');bk.className='black-key';const note=blacks[bi];bk.ontouchstart=bk.onmousedown=e=>{e.preventDefault();hitNote(note,bk);};s.appendChild(bk);bi++;}bc.appendChild(s);});
+  wrap.appendChild(bc);
+}
+function hitNote(note,el){playNote(note.freq);el.classList.add('pressed');setTimeout(()=>el.classList.remove('pressed'),200);recordedNotes.push({key:note.key,freq:note.freq,time:Date.now()});document.getElementById('note-count').textContent=recordedNotes.length;drawMelodyCurve();}
+function clearNotes(){recordedNotes=[];document.getElementById('note-count').textContent='0';document.getElementById('melody-curve').style.display='none';}
+function drawMelodyCurve(){const canvas=document.getElementById('melody-curve');canvas.style.display='block';const ctx=canvas.getContext('2d');canvas.width=canvas.offsetWidth*2;canvas.height=100;ctx.scale(2,2);const w=canvas.width/2,h=50;ctx.clearRect(0,0,w,h);if(recordedNotes.length<2){ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(w/2,h/2,4,0,Math.PI*2);ctx.fill();return;}const minF=260,maxF=500;const pts=recordedNotes.map((n,i)=>({x:(i/(recordedNotes.length-1))*(w-20)+10,y:h-6-((n.freq-minF)/(maxF-minF))*(h-12)}));ctx.strokeStyle='#FF6B6B';ctx.lineWidth=2;ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));ctx.stroke();ctx.fillStyle='#FF6B6B';pts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();});}
+function playbackMelody(){if(!recordedNotes.length){alert('还没有弹奏音符哦');return;}const canvas=document.getElementById('melody-curve'),minF=260,maxF=500;recordedNotes.forEach((n,i)=>{setTimeout(()=>{playNote(n.freq);canvas.style.display='block';const ctx=canvas.getContext('2d');canvas.width=canvas.offsetWidth*2;canvas.height=100;ctx.scale(2,2);const w=canvas.width/2,h=50;ctx.clearRect(0,0,w,h);const pts=recordedNotes.map((nn,ii)=>({x:(ii/Math.max(recordedNotes.length-1,1))*(w-20)+10,y:h-6-((nn.freq-minF)/(maxF-minF))*(h-12)}));ctx.strokeStyle='#FF6B6B';ctx.lineWidth=2;ctx.lineJoin='round';ctx.beginPath();pts.forEach((p,ii)=>ii===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));ctx.stroke();pts.forEach((p,ii)=>{ctx.fillStyle=ii===i?'#FFE66D':'#FF6B6B';ctx.beginPath();ctx.arc(p.x,p.y,ii===i?7:3,0,Math.PI*2);ctx.fill();if(ii===i){ctx.strokeStyle='#FF6B6B';ctx.lineWidth=2;ctx.stroke();}});},i*300);});setTimeout(()=>drawMelodyCurve(),recordedNotes.length*300+200);}
+buildPiano();
+
+// === Scene ===
+const scenes=[{id:'day',label:'山村白天',thumbEmojis:['🏔️','☀️','🌸'],bg:'linear-gradient(180deg,#87CEEB 0%,#87CEEB 55%,#7ec850 55%,#5a9e30 100%)',elems:[{key:'sun',emoji:'☀️',label:'太阳',left:75,top:8},{key:'cloud',emoji:'☁️',label:'白云',left:20,top:12},{key:'mountain',emoji:'🏔️',label:'大山',left:50,top:28},{key:'bird',emoji:'🐦',label:'小鸟',left:35,top:18},{key:'house',emoji:'🏠',label:'房屋',left:15,top:52},{key:'cow',emoji:'🐄',label:'耕牛',left:60,top:60},{key:'flower',emoji:'🌸',label:'野花',left:40,top:68},{key:'path',emoji:'🛤️',label:'山路',left:70,top:72}]},{id:'night',label:'夜晚篝火',thumbEmojis:['🌙','🔥','⭐'],bg:'linear-gradient(180deg,#0d1b4b 0%,#1a2a6c 55%,#2d4a1e 55%,#1a2e0e 100%)',elems:[{key:'moon',emoji:'🌙',label:'月亮',left:70,top:8},{key:'stars',emoji:'⭐',label:'星空',left:25,top:10},{key:'stars2',emoji:'✨',label:'繁星',left:50,top:6},{key:'campfire',emoji:'🔥',label:'篝火',left:45,top:58},{key:'tree',emoji:'🌲',label:'大树',left:15,top:45},{key:'tree2',emoji:'🌲',label:'松树',left:75,top:48},{key:'butterfly',emoji:'🦋',label:'萤火虫',left:30,top:62}]},{id:'field',label:'溪边田野',thumbEmojis:['🌊','🌾','🦋'],bg:'linear-gradient(180deg,#c8e6f5 0%,#c8e6f5 50%,#8bc34a 50%,#558b2f 100%)',elems:[{key:'cloud',emoji:'☁️',label:'白云',left:60,top:10},{key:'rain',emoji:'🌦️',label:'山雨',left:20,top:8},{key:'stream',emoji:'🌊',label:'小溪',left:50,top:55},{key:'fish',emoji:'🐟',label:'小鱼',left:65,top:62},{key:'flower',emoji:'🌻',label:'向日葵',left:20,top:55},{key:'butterfly',emoji:'🦋',label:'蝴蝶',left:38,top:42},{key:'frog',emoji:'🐸',label:'青蛙',left:55,top:70},{key:'bird',emoji:'🐦',label:'小鸟',left:80,top:30}]}];
+let selectedKeys=[],currentSceneIdx=0;
+function renderScene(idx){currentSceneIdx=idx;selectedKeys=[];const s=scenes[idx],c=document.getElementById('scene-container');c.style.background=s.bg;c.innerHTML='';s.elems.forEach(el=>{const sp=document.createElement('span');sp.className='scene-elem';sp.dataset.key=el.key;sp.style.left=el.left+'%';sp.style.top=el.top+'%';sp.innerHTML=el.emoji+`<span class="elem-label">${el.label}</span>`;sp.onclick=()=>toggleSceneElem(sp,el.key);c.appendChild(sp);});document.querySelectorAll('.scene-thumb').forEach((t,i)=>t.classList.toggle('active',i===idx));document.getElementById('elem-count').textContent='0';}
+function toggleSceneElem(sp,key){if(sp.classList.contains('selected')){sp.classList.remove('selected');selectedKeys=selectedKeys.filter(k=>k!==key);}else{if(selectedKeys.length>=5){alert('最多选5个哦！');return;}sp.classList.add('selected');selectedKeys.push(key);}document.getElementById('elem-count').textContent=selectedKeys.length;}
+const thumbsEl=document.getElementById('scene-thumbs');scenes.forEach((s,i)=>{const d=document.createElement('div');d.className='scene-thumb'+(i===0?' active':'');d.style.background=s.bg;d.innerHTML=s.thumbEmojis.join('');d.onclick=()=>renderScene(i);thumbsEl.appendChild(d);});renderScene(0);
+
+// === Lyrics Data ===
+const lyricsFragments={mountain:["大山高高耸入云，","山风轻轻吹过来，"],stream:["小溪哗哗向前流，","清清的水映蓝天，"],butterfly:["蝴蝶飞呀飞呀飞，","花丛里面捉迷藏，"],cow:["放牛娃儿山坡上，","悠悠牛铃响叮当，"],campfire:["篝火跳跳暖心间，","围坐一起唱歌谣，"],stars:["星星眨眼对我笑，","夜空深处有梦想，"],stars2:["繁星点点照山林，","一闪一闪亮晶晶，"],rain:["山雨滴滴打芭蕉，","雨后彩虹挂山腰，"],bird:["小鸟唱歌迎朝阳，","树梢上面跳啊跳，"],flower:["野花开满山坡坡，","香香的风吹过来，"],cloud:["白云悠悠飘过来，","我想骑上云朵飞，"],moon:["月亮弯弯照山村，","奶奶讲的故事长，"],path:["山路弯弯通远方，","脚步轻轻向前走，"],sun:["太阳暖暖照大地，","金色光芒洒山间，"],house:["小小房屋冒炊烟，","妈妈做饭饭菜香，"],tree:["大树摇摇绿叶子，","鸟儿在上安了家，"],tree2:["松树挺挺站山岗，","一年四季都翠绿，"],fish:["小鱼游游甩尾巴，","溪水里面捉迷藏，"],frog:["青蛙呱呱唱情歌，","荷叶上面蹦呀蹦，"]};
+const chorus=["哦～这就是我的家，","山里的孩子爱唱歌～","哦～唱出心里的话，","快乐和你一起分享～"];
+const pianoLyrics=["叮叮咚咚弹琴忙，","指尖跳出小音符，","一个一个排好队，","唱出心中的模样，"];
+
+// === Result Builder ===
+function buildResultHTML(containerId, lines){
+  const area=document.getElementById(containerId);
+  area.classList.add('show');
+  area.innerHTML=`<h3>🎶 你的专属歌曲</h3><div class="lyrics-box" id="lb-${containerId}"></div><div class="fake-player"><button class="play-btn" onclick="toggleFakePlay(this)">▶</button><div class="progress-track"><div class="progress-fill"></div></div><span class="time-display">0:00 / 1:30</span></div><div class="teacher-panel"><h4>🎨 老师调整区</h4><div class="chips teacher-chips"><div class="chip active" data-v="欢快">🌟 欢快</div><div class="chip" data-v="抒情">🌸 抒情</div><div class="chip" data-v="活泼">🎈 活泼</div><div class="chip" data-v="神秘">🌙 神秘</div></div><div class="slider-row"><label>节奏</label><input type="range" min="1" max="5" value="3"><span>适中</span></div><button class="btn-regen" onclick="regenResult('${containerId}')">🔄 重新生成</button></div>`;
+  area.querySelector('.teacher-chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;area.querySelectorAll('.teacher-chips .chip').forEach(x=>x.classList.remove('active'));c.classList.add('active');});
+  const box=document.getElementById('lb-'+containerId);
+  lines.forEach((l,i)=>{const d=document.createElement('div');d.className='lyric-line';d.textContent=l;box.appendChild(d);setTimeout(()=>d.classList.add('visible'),i*250);});
+  area.dataset.lines=JSON.stringify(lines);
+  area.scrollIntoView({behavior:'smooth'});
+}
+function regenResult(cid){const area=document.getElementById(cid);const lines=JSON.parse(area.dataset.lines||'[]');showLoading(1200,()=>{const mods=["轻轻","跳跳","飞飞","悄悄","蹦蹦"];const m=mods[Math.floor(Math.random()*mods.length)];const nl=lines.map(l=>l.replace(/轻轻|慢慢|跳跳|飞飞|悄悄|哈哈|蹦蹦|跑跑|闹闹|远远|深深/,m));const box=document.getElementById('lb-'+cid);box.innerHTML='';nl.forEach((l,i)=>{const d=document.createElement('div');d.className='lyric-line';d.textContent=l;box.appendChild(d);setTimeout(()=>d.classList.add('visible'),i*250);});area.dataset.lines=JSON.stringify(nl);});}
+function toggleFakePlay(btn){const player=btn.parentElement;const fill=player.querySelector('.progress-fill');const time=player.querySelector('.time-display');if(btn.textContent==='▶'){btn.textContent='⏸';fill.style.transition='width 30s linear';fill.style.width='100%';let s=0;btn._timer=setInterval(()=>{s++;time.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} / 1:30`;if(s>=90){btn.textContent='▶';clearInterval(btn._timer);fill.style.transition='none';fill.style.width='0%';time.textContent='0:00 / 1:30';}},1000);}else{btn.textContent='▶';clearInterval(btn._timer);fill.style.transition='none';fill.style.width='0%';}}
+
+// === Tab 1: Basic Generate ===
+function generateBasic(){if(!recordedNotes.length&&!selectedKeys.length){alert('请先弹奏钢琴或选择场景元素哦！');return;}showLoading(2000,()=>{let lines=[];if(recordedNotes.length>0){const c=Math.min(recordedNotes.length,4);for(let i=0;i<c;i++)lines.push(pianoLyrics[i]);}if(selectedKeys.length>0){selectedKeys.forEach(k=>{const f=lyricsFragments[k];if(f)lines.push(f[Math.floor(Math.random()*f.length)]);});}lines.push(...chorus);buildResultHTML('result-0',lines);});}
+
+// === Tab 2: Advanced ===
+function handleAdvImg(input){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{const img=document.getElementById('adv-img-preview');img.src=e.target.result;img.style.display='block';};r.readAsDataURL(f);}
+let advRec=false,advMR=null,advTimer=null,advSec=0;
+function toggleAdvRecord(){advRec?stopAdvRec():startAdvRec();}
+function startAdvRec(){navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{advRec=true;const btn=document.getElementById('btn-adv-rec');btn.textContent='⏹ 停止';btn.classList.add('recording');const t=document.getElementById('adv-rec-time');t.style.display='inline';advSec=0;t.textContent='00:00';advTimer=setInterval(()=>{advSec++;t.textContent=String(Math.floor(advSec/60)).padStart(2,'0')+':'+String(advSec%60).padStart(2,'0');},1000);advMR=new MediaRecorder(s);advMR.start();}).catch(()=>alert('无法访问麦克风'));}
+function stopAdvRec(){advRec=false;document.getElementById('btn-adv-rec').textContent='🎙️ 录音';document.getElementById('btn-adv-rec').classList.remove('recording');clearInterval(advTimer);if(advMR){advMR.stop();advMR.stream.getTracks().forEach(t=>t.stop());}}
+function handleAdvAudio(input){const f=input.files[0];if(!f)return;const el=document.getElementById('adv-audio-name');el.textContent='📎 '+f.name;el.style.display='block';}
+document.getElementById('adv-text').addEventListener('input',function(){document.getElementById('adv-text-len').textContent=this.value.length;});
+function generateAdvanced(){const hasImg=document.getElementById('adv-img-preview').style.display==='block';const hasAudio=document.getElementById('adv-audio-name').style.display==='block'||advSec>0;const hasText=document.getElementById('adv-text').value.trim().length>0;if(!hasImg&&!hasAudio&&!hasText){alert('请至少提供一项素材哦！');return;}showLoading(2500,()=>{let lines=[];if(hasImg){const kws=[["绿色山坡","远处炊烟","小路蜿蜒"],["蓝天白云","金色麦田","奔跑的孩子"],["溪边石头","青苔","水中倒影"]][Math.floor(Math.random()*3)];lines.push(...kws.map(k=>`${k}的地方，有我的歌声飘荡，`));}if(hasAudio)lines.push("听见了远方的声音，","像风儿轻轻吹过山谷，");if(hasText)lines.push(`"${document.getElementById('adv-text').value.trim()}"——这是我想说的话，`);lines.push(...chorus);buildResultHTML('result-1',lines);});}
+
+// === Tab 3: Pro ===
+function generatePro(){showLoading(2800,()=>{const style=document.querySelector('#pro-style-chips .active')?.dataset.v||'流行';const mood=document.querySelector('#pro-mood-chips .active')?.dataset.v||'欢快明亮';const voice=document.querySelector('#pro-voice-chips .active')?.dataset.v||'童声';const userLyrics=document.getElementById('pro-lyrics').value.trim();let lines=[];if(userLyrics){lines=userLyrics.split('\n').filter(l=>l.trim());}else{lines=[`[${style}·${mood}]`,`用${voice}轻轻唱起，`,`山间的风带着花香，`,`溪水叮咚伴着鸟鸣，`,`每一个音符都是心跳，`,`每一句歌词都是梦想，`,...chorus];}buildResultHTML('result-2',lines);document.getElementById('mv-section').style.display='block';});}
+function generateMV(){const style=document.querySelector('#mv-style-chips .active')?.dataset.v||'动画风';const ratio=document.querySelector('#mv-ratio-chips .active')?.dataset.v||'9:16';showLoading(3000,()=>{const mv=document.getElementById('mv-result');mv.style.display='block';const h=ratio==='9:16'?280:ratio==='16:9'?160:220;mv.innerHTML=`<div class="mv-preview" style="height:${h}px;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center"><div class="mv-play-overlay"><button class="mv-play-btn">▶</button></div></div><div class="mv-info">🎬 ${style} · ${ratio} · 已生成<br><span style="font-size:0.7rem;color:#aaa">点击播放预览（模拟）</span></div>`;mv.scrollIntoView({behavior:'smooth'});});}
+</script>
+</body>
+</html>
